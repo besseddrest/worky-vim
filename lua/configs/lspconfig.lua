@@ -1,5 +1,14 @@
 require("nvchad.configs.lspconfig").defaults()
 
+-- Ensure Mason-installed servers (eslint, ts_ls, etc.) are always resolvable,
+-- regardless of whether mason.nvim's setup() has prepended PATH yet. Without
+-- this, `vim.lsp.enable` can start a client before Mason loads and report
+-- "<server> is not executable" (intermittently, on later ts/js file opens).
+local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
+if not string.find(vim.env.PATH, mason_bin, 1, true) then
+  vim.env.PATH = mason_bin .. ":" .. vim.env.PATH
+end
+
 local servers = { "html", "cssls", "ts_ls", "jsonls", "markdown_oxide", "qmlls", "dartls", "astro", "eslint", "bashls", "somesass_ls", "sqlls", "lua_ls" }
 
 local htmlSettings = {
@@ -194,6 +203,15 @@ local eslintSettings = {
       },
     },
     format = true,
+  },
+  handlers = {
+    -- Silence the "[lspconfig] Unable to find ESLint library." warning that
+    -- fires in projects with an eslint config but no installed `eslint`
+    -- package. nvim-lspconfig's shipped handler notifies on WARN; override to
+    -- a no-op. (Run `npm install` in a project if you actually want linting.)
+    ["eslint/noLibrary"] = function()
+      return {}
+    end,
   },
 	on_attach = function(client, bufnr)
 		-- Fixing handled by conform.nvim (prettier)

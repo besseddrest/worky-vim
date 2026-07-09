@@ -74,6 +74,99 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 })
 -- end from gale
 
+-- Ensure a global (Mason) prettier only for projects that DON'T ship their own
+-- prettier config. Projects with a prettier config are assumed to provide their
+-- own project-local prettier (which conform.nvim prefers), so installing a
+-- global one would risk version drift / different formatting.
+do
+    -- keep in sync with the prettier filetypes in lua/plugins/lang/conform.lua
+    local prettier_fts = {
+        "css",
+        "scss",
+        "html",
+        "javascript",
+        "javascriptreact",
+        "typescript",
+        "typescriptreact",
+    }
+
+    local prettier_config_files = {
+        ".prettierrc",
+        ".prettierrc.json",
+        ".prettierrc.json5",
+        ".prettierrc.yml",
+        ".prettierrc.yaml",
+        ".prettierrc.toml",
+        ".prettierrc.js",
+        ".prettierrc.cjs",
+        ".prettierrc.mjs",
+        ".prettierrc.ts",
+        "prettier.config.js",
+        "prettier.config.cjs",
+        "prettier.config.mjs",
+        "prettier.config.ts",
+    }
+
+    -- cache the verdict per project root so we scan each project only once
+    local checked_roots = {}
+
+    local function project_has_prettier(dir)
+        -- a dedicated prettier config file anywhere up the tree
+        if #vim.fs.find(prettier_config_files, { path = dir, upward = true, type = "file" }) > 0 then
+            return true
+        end
+        -- a "prettier" key in the nearest package.json
+        local pkg = vim.fs.find("package.json", { path = dir, upward = true, type = "file" })[1]
+        if pkg then
+            local ok, data = pcall(function()
+                return vim.json.decode(table.concat(vim.fn.readfile(pkg), "\n"))
+            end)
+            if ok and type(data) == "table" and data.prettier ~= nil then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function ensure_global_prettier()
+        local ok, registry = pcall(require, "mason-registry")
+        if not ok then
+            return
+        end
+        registry.refresh(function()
+            local found, pkg = pcall(registry.get_package, "prettier")
+            if found and not pkg:is_installed() then
+                vim.schedule(function()
+                    vim.notify("No project prettier config found; installing prettier via Mason", vim.log.levels.INFO)
+                end)
+                pkg:install()
+            end
+        end)
+    end
+
+    vim.api.nvim_create_autocmd("FileType", {
+        desc = "Install a global prettier when the project has no prettier config.",
+        pattern = prettier_fts,
+        group = augroup("EnsureGlobalPrettier", { clear = true }),
+        callback = function(args)
+            local fname = vim.api.nvim_buf_get_name(args.buf)
+            if fname == "" then
+                return
+            end
+            local dir = vim.fs.dirname(fname)
+            local root = vim.fs.root(args.buf, { "package.json", ".git" }) or dir
+            if checked_roots[root] ~= nil then
+                return
+            end
+            local has_config = project_has_prettier(dir)
+            checked_roots[root] = has_config
+            if not has_config then
+                ensure_global_prettier()
+            end
+        end,
+    })
+end
+
 -- NvimTree
 -- vim.api.nvim_create_autocmd("BufWinEnter", {
 --   desc = "Add numbers to NvimTree",

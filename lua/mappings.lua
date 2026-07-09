@@ -69,6 +69,12 @@ map("n", "<C-n>", "<cmd>lua MiniFiles.open()<cr>", { desc = "MiniFiles Toggle" }
 map("n", "<leader>G", "<cmd>lua MiniFiles.close()<cr><bar><cmd>lua Snacks.picker.grep()<cr>", { desc = "Live Grep" })
 map(
 	"n",
+	"<leader>gf",
+	"<cmd>lua MiniFiles.close()<cr><bar><cmd>lua require('configs.grepfiles').pick()<cr>",
+	{ desc = "Live Grep (files with matches)" }
+)
+map(
+	"n",
 	"<leader>R",
 	"<cmd>lua MiniFiles.close()<cr><bar><cmd>lua Snacks.picker.recent()<cr>",
 	{ desc = "Recent Picker" }
@@ -140,5 +146,10 @@ map("n", "<leader>bt", "<cmd>BlameToggle<CR>", { desc = "Blame Toggle" })
 
 -- Gitsigns
 map("n", "<leader>hu", "<cmd>Gitsigns preview_hunk<CR>", { desc = "Gitsigns Preview Hunk" })
+
+-- Highlight the lines from the commit that last modified this file (toggle)
+map("n", "<leader>gh", function()
+	require("lastcommithl").toggle()
+end, { desc = "Highlight File's Last Commit Lines (toggle)" })
 
 -- DadBod
